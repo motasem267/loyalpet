@@ -1,6 +1,13 @@
 import frappe
 from frappe import _
 
+from loyalpet.api.coupons import (
+	check_coupon_validity,
+	decrement_usage,
+	get_coupon_or_throw,
+	has_package_item,
+	increment_usage,
+)
 from loyalpet.events.wallet import has_sufficient_balance
 from loyalpet.events.webhook_utils import notify_webhook
 
@@ -19,7 +26,7 @@ SALES_ORDER_WEBHOOK = "LoyalPet Sales Order Sync"
 @frappe.whitelist()
 def create_sales_order(customer_id, items, payment_method, recipient_name,
 						recipient_phone, delivery_address, notes=None, delivery_date=None,
-						transfer_receipt=None):
+						transfer_receipt=None, coupon_code=None):
 	"""
 	إنشاء Sales Order من Laravel — يتسجل "قيد المراجعة" وينتظر موافقة الموظف،
 	ومع الحوالة يتسجل "بانتظار تأكيد الحوالة" لين الموظف يطابق الإيصال.
@@ -29,6 +36,12 @@ def create_sales_order(customer_id, items, payment_method, recipient_name,
 	if not frappe.db.exists("Customer", customer_id):
 		frappe.throw(_("العميل غير موجود"), frappe.DoesNotExistError)
 	_validate_payment_method(payment_method)
+
+	coupon = None
+	if coupon_code:
+		item_codes = [i["item_code"] for i in (frappe.parse_json(items) if isinstance(items, str) else items)]
+		coupon = get_coupon_or_throw(coupon_code)
+		check_coupon_validity(coupon, customer_id, item_codes)
 
 	doc = frappe.new_doc("Sales Order")
 	doc.customer = customer_id
@@ -41,6 +54,8 @@ def create_sales_order(customer_id, items, payment_method, recipient_name,
 	doc.custom_delivery_address = delivery_address
 	doc.custom_notes = notes
 	doc.custom_workflow_state = STATE_UNDER_REVIEW
+	if coupon:
+		doc.coupon_code = coupon.name
 	if payment_method == BANK_TRANSFER:
 		_set_transfer_receipt(doc, transfer_receipt)
 	_set_items(doc, items)
@@ -48,8 +63,13 @@ def create_sales_order(customer_id, items, payment_method, recipient_name,
 	# الـ Workflow ما يسمحش بإنشاء مستند في حالة غير الأولى، فالطلب يتسجل
 	# "قيد المراجعة" وبعدين ينقل للحوالة مباشرة على الداتابيز.
 	doc.insert(ignore_permissions=True)
-	# بعد insert عشان grand_total يكون محسوب — الـ throw بيعمل rollback للطلب كله
+	# بعد insert عشان grand_total يكون محسوب (بعد الخصم لو فيه كوبون) — الـ
+	# throw بيعمل rollback للطلب كله
 	_check_wallet_balance(doc)
+	if coupon:
+		# الطلب ما بيتسلمش (submit) عادي زي ما ERPNext متوقع، فعدّاد
+		# الاستخدام لازم نزوده يدوي هنا بدل ما نستنى on_submit
+		increment_usage(coupon.name)
 	if payment_method == BANK_TRANSFER:
 		# الويب هوك متاع الإنشاء لسه في الطابور (يطلع بعد الـ commit) وماسك نفس
 		# الـ doc، فيطلع بالحالة الجديدة من غير ما نبعته مرة ثانية.
@@ -61,16 +81,20 @@ def create_sales_order(customer_id, items, payment_method, recipient_name,
 @frappe.whitelist()
 def update_sales_order(name, customer_id, recipient_name=None, recipient_phone=None,
 						delivery_address=None, delivery_date=None, notes=None,
-						payment_method=None, items=None, transfer_receipt=None):
+						payment_method=None, items=None, transfer_receipt=None,
+						coupon_code=None):
 	"""
 	تعديل طلب من الزبون وهو لسه "قيد المراجعة" أو "بانتظار تأكيد الحوالة".
 	أي حقل مش مبعوت (None) ما يتغيرش. items لو اتبعتت تكون القائمة كاملة بعد
-	التعديل وبتستبدل الأصناف الحالية.
+	التعديل وبتستبدل الأصناف الحالية. coupon_code: "" معناها شيل الكوبون
+	الحالي، None معناها ما تغيرش.
 	POST /api/method/loyalpet.api.orders.update_sales_order
 	"""
 	doc = _get_editable_order(name, customer_id)
 	if payment_method is not None:
 		_validate_payment_method(payment_method)
+
+	old_coupon_code = doc.coupon_code
 
 	updates = {
 		"custom_recipient_name": recipient_name,
@@ -95,9 +119,35 @@ def update_sales_order(name, customer_id, recipient_name=None, recipient_phone=N
 		doc.set("items", [])
 		_set_items(doc, items)
 
+	if coupon_code is not None:
+		doc.coupon_code = get_coupon_or_throw(coupon_code).name if coupon_code else None
+		if old_coupon_code != doc.coupon_code:
+			# ERPNext بيحسب خصم الكوبون "إضافي بس" — لو الكوبون اتشال أو
+			# اتغيّر، الخصم القديم بيفضل عالق لو ما صفرناهوش يدوي هنا، وبعدين
+			# منطق الـ pricing rule (أثناء save تحت) بيحسب الصح من جديد لو
+			# فيه كوبون نشط
+			doc.discount_amount = 0
+			doc.additional_discount_percentage = 0
+
+	# لو الأصناف اتغيرت والطلب فيه كوبون (قديم أو جديد)، الفحص تحت بيعيد
+	# التحقق منه كامل تلقائي بما إنه بيشتغل على item_codes الجديدة
+	item_codes = [i.item_code for i in doc.items]
+	if doc.coupon_code:
+		if has_package_item(item_codes) and old_coupon_code == doc.coupon_code:
+			# كوبون موجود من قبل وحاول يضيف باقة -- يترفض برسالة مختلفة عن رسالة الإنشاء
+			frappe.throw(_("الطلب فيه كوبون، ما تقدرش تضيف باقة. شيل الكوبون أولاً"))
+		coupon = frappe.get_doc("Coupon Code", doc.coupon_code)
+		check_coupon_validity(coupon, customer_id, item_codes)
+
 	doc.save(ignore_permissions=True)
 	# بعد save عشان grand_total الجديد يكون محسوب — الـ throw بيعمل rollback للتعديل كله
 	_check_wallet_balance(doc)
+
+	if old_coupon_code != doc.coupon_code:
+		if old_coupon_code:
+			decrement_usage(old_coupon_code)
+		if doc.coupon_code:
+			increment_usage(doc.coupon_code)
 
 	# التنقل بين الحالتين حسب طريقة الدفع — آخر خطوة، بعد ما كل الفحوصات عدّت
 	new_state = STATE_AWAITING_TRANSFER if is_transfer else STATE_UNDER_REVIEW
@@ -221,8 +271,15 @@ def _mark_cancelled(name):
 	فالتحديث هنا بيحصل مباشرة على الداتابيز بدل ما يمر بـ doc.save()/apply_workflow،
 	والطلب بيفضل متسجل بحالة "ملغي" بدل ما يتمسح.
 	"""
+	coupon_code = frappe.db.get_value("Sales Order", name, "coupon_code")
+
 	frappe.db.set_value("Sales Order", name, "custom_workflow_state", STATE_CANCELLED)
 	frappe.db.commit()
+
+	if coupon_code:
+		# نفس سبب التعليق فوق -- الطلب ما بيتعملهوش doc.cancel() عادي، فعدّاد
+		# استخدام الكوبون لازم نرجعه يدوي هنا
+		decrement_usage(coupon_code)
 
 	# db.set_value مش بيمر بـ doc.save() ومش بيفعّل الويب هوك لوحده — لازم نبلّغ
 	# Laravel يدويًا بنفس الشكل اللي بيوصلها عادةً لما custom_workflow_state يتغيّر.

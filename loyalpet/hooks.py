@@ -31,6 +31,8 @@ fixtures = [
 			"Employee-custom_employee_type",
 			"Product Bundle-custom_image",
 			"Product Bundle-custom_show_in_app",
+			"Coupon Code-custom_max_uses_per_customer",
+			"Coupon Code-custom_first_order_only",
 		]]],
 	},
 	{
