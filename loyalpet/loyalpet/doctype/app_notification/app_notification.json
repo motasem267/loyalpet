@@ -10,6 +10,9 @@
   "image",
   "send_to",
   "customers",
+  "column_break_order_count",
+  "min_orders",
+  "max_orders",
   "action_type",
   "action_item",
   "action_item_group",
@@ -44,7 +47,7 @@
    "fieldname": "send_to",
    "fieldtype": "Select",
    "label": "الإرسال إلى",
-   "options": "كل المستخدمين\nزبائن محددين",
+   "options": "كل المستخدمين\nزبائن محددين\nحسب عدد الطلبات",
    "default": "كل المستخدمين",
    "reqd": 1,
    "in_list_view": 1
@@ -55,6 +58,26 @@
    "label": "الزبائن",
    "options": "App Notification Customer",
    "depends_on": "eval:doc.send_to=='زبائن محددين'"
+  },
+  {
+   "fieldname": "column_break_order_count",
+   "fieldtype": "Column Break",
+   "depends_on": "eval:doc.send_to=='حسب عدد الطلبات'"
+  },
+  {
+   "fieldname": "min_orders",
+   "fieldtype": "Int",
+   "label": "أقل عدد طلبات",
+   "default": "0",
+   "depends_on": "eval:doc.send_to=='حسب عدد الطلبات'",
+   "description": "الزبائن اللي عدد طلباتهم أكبر أو يساوي هذا العدد"
+  },
+  {
+   "fieldname": "max_orders",
+   "fieldtype": "Int",
+   "label": "أكبر عدد طلبات",
+   "depends_on": "eval:doc.send_to=='حسب عدد الطلبات'",
+   "description": "اختياري — سيبه فاضي يعني بدون حد أعلى"
   },
   {
    "fieldname": "action_type",
@@ -126,7 +149,7 @@
   }
  ],
  "links": [],
- "modified": "2026-10-20 00:00:00.000000",
+ "modified": "2026-12-01 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "LoyalPet",
  "name": "App Notification",

@@ -7,7 +7,10 @@ DRAFT_STATUS = "مسودة"
 # بعد الإرسال، دول وحدهم اللي يفضلوا مقفولين (مين استلم ومتى، والحالة نفسها) —
 # المحتوى (العنوان/النص/الصورة/الإجراء) يفضل قابل للتعديل، والتعديل بيتبعت
 # للارافيل عن طريق loyalpet.events.app_notification
-LOCKED_AFTER_SEND = ("send_to", "status", "sent_at", "success_count", "failed_count", "result_detail")
+LOCKED_AFTER_SEND = (
+	"send_to", "min_orders", "max_orders",
+	"status", "sent_at", "success_count", "failed_count", "result_detail",
+)
 
 
 class AppNotification(Document):

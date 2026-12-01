@@ -9,11 +9,30 @@ ALLOWED_ROLES = ("System Manager", "Sales Manager")
 DRAFT_STATUS = "مسودة"
 SENT_STATUS = "تم الإرسال"
 FAILED_STATUS = "فشل"
+SEND_TO_ORDER_COUNT = "حسب عدد الطلبات"
 
 
 def _check_permission():
 	if not set(ALLOWED_ROLES) & set(frappe.get_roles()):
 		frappe.throw(_("مالكش صلاحية ترسل إشعارات"), frappe.PermissionError)
+
+
+def _customers_by_order_count(min_orders, max_orders):
+	"""الزبائن اللي عدد طلباتهم (غير الملغاة على مستوى المستند) بين min/max."""
+	condition = "and count(so.name) <= %(max_orders)s" if max_orders not in (None, "") else ""
+	rows = frappe.db.sql(
+		f"""
+		select cust.name as customer
+		from `tabCustomer` cust
+		left join `tabSales Order` so
+			on so.customer = cust.name and so.docstatus < 2
+		group by cust.name
+		having count(so.name) >= %(min_orders)s {condition}
+		""",
+		{"min_orders": frappe.utils.cint(min_orders), "max_orders": max_orders},
+		as_dict=True,
+	)
+	return [r.customer for r in rows]
 
 
 def _build_payload(doc):
@@ -22,10 +41,15 @@ def _build_payload(doc):
 		"title": doc.title,
 		"body": doc.body,
 		"image": doc.image,
-		"send_to": "all" if doc.send_to == "كل المستخدمين" else "specific",
 	}
-	if doc.send_to == "زبائن محددين":
+	if doc.send_to == "كل المستخدمين":
+		payload["send_to"] = "all"
+	elif doc.send_to == "زبائن محددين":
+		payload["send_to"] = "specific"
 		payload["customer_ids"] = [row.customer for row in doc.customers]
+	elif doc.send_to == SEND_TO_ORDER_COUNT:
+		payload["send_to"] = "specific"
+		payload["customer_ids"] = _customers_by_order_count(doc.min_orders, doc.max_orders)
 
 	if doc.action_type == "منتج معين":
 		action = {"type": "item", "item_code": doc.action_item}
@@ -50,6 +74,12 @@ def send_app_notification(name):
 
 	if doc.send_to == "زبائن محددين" and not doc.customers:
 		frappe.throw(_("اختار زبائن محددين الأول، أو غيّر الإرسال لـ'كل المستخدمين'"))
+
+	if doc.send_to == SEND_TO_ORDER_COUNT:
+		if doc.max_orders not in (None, "") and frappe.utils.cint(doc.max_orders) < frappe.utils.cint(doc.min_orders):
+			frappe.throw(_("أكبر عدد طلبات لازم يكون أكبر من أو يساوي أقل عدد طلبات"))
+		if not _customers_by_order_count(doc.min_orders, doc.max_orders):
+			frappe.throw(_("مافيش زبائن مطابقين لنطاق عدد الطلبات ده"))
 
 	secret = frappe.conf.get("loyalpet_webhook_secret")
 	url = frappe.conf.get("loyalpet_backend_url")

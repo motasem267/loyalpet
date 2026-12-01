@@ -1,4 +1,4 @@
-const LOCKED_AFTER_SEND_FIELDS = ["send_to", "customers"];
+const LOCKED_AFTER_SEND_FIELDS = ["send_to", "customers", "min_orders", "max_orders"];
 
 frappe.ui.form.on("App Notification", {
 	refresh(frm) {
