@@ -1,0 +1,63 @@
+{
+ "charts": [],
+ "content": "[{\"id\": \"lp-h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>LoyalPet</b></span>\", \"col\": 12}}, {\"id\": \"lp-sc1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Delivery Zone\", \"col\": 4}}, {\"id\": \"lp-sc2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"App Notification\", \"col\": 4}}]",
+ "creation": "2026-12-01 00:00:00.000000",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "hide_custom": 0,
+ "icon": "grid-view",
+ "idx": 0,
+ "indicator_color": "blue",
+ "is_hidden": 0,
+ "label": "LoyalPet",
+ "links": [
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Delivery Zone",
+   "link_count": 0,
+   "link_to": "Delivery Zone",
+   "link_type": "DocType",
+   "onboard": 1,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "App Notification",
+   "link_count": 0,
+   "link_to": "App Notification",
+   "link_type": "DocType",
+   "onboard": 1,
+   "type": "Link"
+  }
+ ],
+ "modified": "2026-12-01 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "LoyalPet",
+ "name": "LoyalPet",
+ "number_cards": [],
+ "owner": "Administrator",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [],
+ "sequence_id": 10.0,
+ "shortcuts": [
+  {
+   "color": "green",
+   "icon": "map",
+   "label": "Delivery Zone",
+   "link_to": "Delivery Zone",
+   "type": "DocType"
+  },
+  {
+   "color": "orange",
+   "icon": "notification",
+   "label": "App Notification",
+   "link_to": "App Notification",
+   "type": "DocType"
+  }
+ ],
+ "title": "LoyalPet"
+}
