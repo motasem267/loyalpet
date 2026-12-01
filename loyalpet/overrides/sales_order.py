@@ -1,11 +1,28 @@
 import frappe
+from frappe import _
 from erpnext.accounts.doctype.sales_invoice.sales_invoice import get_bank_cash_account
 from erpnext.accounts.party import get_party_account
 from erpnext.selling.doctype.sales_order.sales_order import SalesOrder
 
-from loyalpet.api.orders import BANK_TRANSFER, STATE_AWAITING_TRANSFER, STATE_UNDER_REVIEW
+from loyalpet.api.orders import (
+	BANK_TRANSFER,
+	STATE_AWAITING_TRANSFER,
+	STATE_OUT_FOR_DELIVERY,
+	STATE_UNDER_REVIEW,
+)
 
 TRANSFER_MODE_OF_PAYMENT = "حوالة"
+
+# الموظف يقدر يعدّل محتوى الطلب من الديسك بس في الحالتين دول — غير كده
+# مقفول (الطلب بدأ يتجهز فعليًا أو خلص). ده منفصل تمامًا عن EDITABLE_STATES
+# بتاعة الزبون في loyalpet.api.orders (صلاحيات مختلفة لجهتين مختلفتين).
+DESK_CONTENT_EDITABLE_STATES = (STATE_UNDER_REVIEW, STATE_OUT_FOR_DELIVERY)
+
+# الحقول اللي بتتحسب "محتوى" للطلب -- أي تغيير فيهم برا الحالتين فوق يترفض
+CONTENT_FIELDS = (
+	"custom_recipient_name", "custom_recipient_phone", "custom_delivery_address",
+	"delivery_date", "custom_notes", "custom_payment_method", "coupon_code",
+)
 
 
 class CustomSalesOrder(SalesOrder):
@@ -15,6 +32,28 @@ class CustomSalesOrder(SalesOrder):
 			self.set("taxes", [])
 
 		super().validate()
+		self._guard_content_edit()
+
+	def _guard_content_edit(self):
+		"""تعديل محتوى الطلب (الأصناف، العنوان، طريقة الدفع...) من الديسك
+		مسموح بس في "قيد المراجعة" و"قيد التوصيل". تغيير custom_workflow_state
+		نفسه (أزرار الـ Workflow) مش "محتوى"، فمسموح من أي حالة."""
+		if self.is_new():
+			return
+		before = self.get_doc_before_save()
+		if not before or before.custom_workflow_state in DESK_CONTENT_EDITABLE_STATES:
+			return
+		if self._content_changed(before):
+			frappe.throw(
+				_("مينفعش تعدّل محتوى الطلب في الحالة دي ({0})").format(before.custom_workflow_state)
+			)
+
+	def _content_changed(self, before):
+		items_before = [(i.item_code, i.qty, i.rate) for i in before.items]
+		items_after = [(i.item_code, i.qty, i.rate) for i in self.items]
+		if items_before != items_after:
+			return True
+		return any(self.get(f) != before.get(f) for f in CONTENT_FIELDS)
 
 	def on_update(self):
 		super().on_update()

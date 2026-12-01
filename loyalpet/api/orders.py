@@ -13,6 +13,7 @@ from loyalpet.events.webhook_utils import notify_webhook
 
 STATE_UNDER_REVIEW = "قيد المراجعة"
 STATE_AWAITING_TRANSFER = "بانتظار تأكيد الحوالة"
+STATE_OUT_FOR_DELIVERY = "قيد التوصيل"
 STATE_CANCELLED = "ملغي"
 # الحالات اللي الزبون يقدر يعدّل ويلغي فيها (الاثنين Draft في الـ Workflow)
 EDITABLE_STATES = (STATE_UNDER_REVIEW, STATE_AWAITING_TRANSFER)
