@@ -1,6 +1,6 @@
 {
  "charts": [],
- "content": "[{\"id\": \"lp-h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>LoyalPet</b></span>\", \"col\": 12}}, {\"id\": \"lp-sc1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Delivery Zone\", \"col\": 4}}, {\"id\": \"lp-sc2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"App Notification\", \"col\": 4}}]",
+ "content": "[{\"id\": \"lp-h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>LoyalPet</b></span>\", \"col\": 12}}, {\"id\": \"lp-sc1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Delivery Zone\", \"col\": 4}}, {\"id\": \"lp-sc2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"App Notification\", \"col\": 4}}, {\"id\": \"lp-sc3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Accounts Payable\", \"col\": 4}}, {\"id\": \"lp-sc4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Stock Balance\", \"col\": 4}}]",
  "creation": "2026-12-01 00:00:00.000000",
  "custom_blocks": [],
  "docstatus": 0,
@@ -31,9 +31,29 @@
    "link_type": "DocType",
    "onboard": 1,
    "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Accounts Payable",
+   "link_count": 0,
+   "link_to": "Accounts Payable",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Stock Balance",
+   "link_count": 0,
+   "link_to": "Stock Balance",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
   }
  ],
- "modified": "2026-12-01 00:00:00.000000",
+ "modified": "2026-12-02 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "LoyalPet",
  "name": "LoyalPet",
@@ -57,6 +77,20 @@
    "label": "App Notification",
    "link_to": "App Notification",
    "type": "DocType"
+  },
+  {
+   "color": "red",
+   "icon": "dollar",
+   "label": "Accounts Payable",
+   "link_to": "Accounts Payable",
+   "type": "Report"
+  },
+  {
+   "color": "blue",
+   "icon": "arrow-up-right",
+   "label": "Stock Balance",
+   "link_to": "Stock Balance",
+   "type": "Report"
   }
  ],
  "title": "LoyalPet"
