@@ -1,0 +1,46 @@
+{
+ "charts": [],
+ "content": "[{\"id\": \"sl-h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>حساب المورد</b></span>\", \"col\": 12}}, {\"id\": \"sl-sc1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"حساب المورد\", \"col\": 4}}]",
+ "creation": "2026-12-03 00:00:00.000000",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "hide_custom": 0,
+ "icon": "dollar",
+ "idx": 0,
+ "indicator_color": "red",
+ "is_hidden": 0,
+ "label": "حساب المورد",
+ "links": [
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "حساب المورد",
+   "link_count": 0,
+   "link_to": "supplier-ledger",
+   "link_type": "Page",
+   "onboard": 1,
+   "type": "Link"
+  }
+ ],
+ "modified": "2026-12-03 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "LoyalPet",
+ "name": "حساب المورد",
+ "number_cards": [],
+ "owner": "Administrator",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [],
+ "sequence_id": 12.0,
+ "shortcuts": [
+  {
+   "color": "red",
+   "icon": "dollar",
+   "label": "حساب المورد",
+   "link_to": "supplier-ledger",
+   "type": "Page"
+  }
+ ],
+ "title": "حساب المورد"
+}
