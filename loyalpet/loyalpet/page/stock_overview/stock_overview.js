@@ -1,7 +1,7 @@
 frappe.pages["stock-overview"].on_page_load = function (wrapper) {
 	const page = frappe.ui.make_app_page({
 		parent: wrapper,
-		title: __("المخزون"),
+		title: __("تقرير المخزون"),
 		single_column: true,
 	});
 

@@ -1,6 +1,6 @@
 {
  "charts": [],
- "content": "[{\"id\": \"dl-h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>ديليفري</b></span>\", \"col\": 12}}, {\"id\": \"dl-sc1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"منطقة التوصيل\", \"col\": 4}}]",
+ "content": "[{\"id\": \"dl-h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>مناطق التوصيل</b></span>\", \"col\": 12}}, {\"id\": \"dl-sc1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"مناطق التوصيل\", \"col\": 4}}]",
  "creation": "2026-12-03 00:00:00.000000",
  "custom_blocks": [],
  "docstatus": 0,
@@ -10,12 +10,12 @@
  "idx": 0,
  "indicator_color": "green",
  "is_hidden": 0,
- "label": "ديليفري",
+ "label": "مناطق التوصيل",
  "links": [
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "منطقة التوصيل",
+   "label": "مناطق التوصيل",
    "link_count": 0,
    "link_to": "Delivery Zone",
    "link_type": "DocType",
@@ -23,10 +23,10 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-03 00:00:00.000000",
+ "modified": "2026-12-04 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "LoyalPet",
- "name": "ديليفري",
+ "name": "مناطق التوصيل",
  "number_cards": [],
  "owner": "Administrator",
  "public": 1,
@@ -37,10 +37,10 @@
   {
    "color": "green",
    "icon": "map",
-   "label": "منطقة التوصيل",
+   "label": "مناطق التوصيل",
    "link_to": "Delivery Zone",
    "type": "DocType"
   }
  ],
- "title": "ديليفري"
+ "title": "مناطق التوصيل"
 }

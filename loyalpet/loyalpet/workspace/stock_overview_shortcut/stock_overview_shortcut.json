@@ -1,6 +1,6 @@
 {
  "charts": [],
- "content": "[{\"id\": \"so-h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>المخزون</b></span>\", \"col\": 12}}, {\"id\": \"so-sc1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"المخزون\", \"col\": 4}}]",
+ "content": "[{\"id\": \"so-h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>تقرير المخزون</b></span>\", \"col\": 12}}, {\"id\": \"so-sc1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"تقرير المخزون\", \"col\": 4}}]",
  "creation": "2026-12-03 00:00:00.000000",
  "custom_blocks": [],
  "docstatus": 0,
@@ -10,12 +10,12 @@
  "idx": 0,
  "indicator_color": "blue",
  "is_hidden": 0,
- "label": "المخزون",
+ "label": "تقرير المخزون",
  "links": [
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "المخزون",
+   "label": "تقرير المخزون",
    "link_count": 0,
    "link_to": "stock-overview",
    "link_type": "Page",
@@ -23,10 +23,10 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-03 00:00:00.000000",
+ "modified": "2026-12-04 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "LoyalPet",
- "name": "المخزون",
+ "name": "تقرير المخزون",
  "number_cards": [],
  "owner": "Administrator",
  "public": 1,
@@ -37,10 +37,10 @@
   {
    "color": "blue",
    "icon": "stock",
-   "label": "المخزون",
+   "label": "تقرير المخزون",
    "link_to": "stock-overview",
    "type": "Page"
   }
  ],
- "title": "المخزون"
+ "title": "تقرير المخزون"
 }

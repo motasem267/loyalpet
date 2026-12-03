@@ -1,7 +1,7 @@
 frappe.pages["sales-overview"].on_page_load = function (wrapper) {
 	const page = frappe.ui.make_app_page({
 		parent: wrapper,
-		title: __("المبيعات"),
+		title: __("تقرير المبيعات"),
 		single_column: true,
 	});
 

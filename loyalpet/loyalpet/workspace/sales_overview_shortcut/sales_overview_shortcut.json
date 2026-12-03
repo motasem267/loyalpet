@@ -1,6 +1,6 @@
 {
  "charts": [],
- "content": "[{\"id\": \"slo-h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>المبيعات</b></span>\", \"col\": 12}}, {\"id\": \"slo-sc1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"المبيعات\", \"col\": 4}}]",
+ "content": "[{\"id\": \"slo-h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>تقرير المبيعات</b></span>\", \"col\": 12}}, {\"id\": \"slo-sc1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"تقرير المبيعات\", \"col\": 4}}]",
  "creation": "2026-12-03 00:00:00.000000",
  "custom_blocks": [],
  "docstatus": 0,
@@ -10,12 +10,12 @@
  "idx": 0,
  "indicator_color": "green",
  "is_hidden": 0,
- "label": "المبيعات",
+ "label": "تقرير المبيعات",
  "links": [
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "المبيعات",
+   "label": "تقرير المبيعات",
    "link_count": 0,
    "link_to": "sales-overview",
    "link_type": "Page",
@@ -23,10 +23,10 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-03 00:00:00.000000",
+ "modified": "2026-12-04 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "LoyalPet",
- "name": "المبيعات",
+ "name": "تقرير المبيعات",
  "number_cards": [],
  "owner": "Administrator",
  "public": 1,
@@ -37,10 +37,10 @@
   {
    "color": "green",
    "icon": "chart",
-   "label": "المبيعات",
+   "label": "تقرير المبيعات",
    "link_to": "sales-overview",
    "type": "Page"
   }
  ],
- "title": "المبيعات"
+ "title": "تقرير المبيعات"
 }
