@@ -1,0 +1,24 @@
+{
+ "content": null,
+ "creation": "2026-12-03 00:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Page",
+ "idx": 0,
+ "modified": "2026-12-03 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "LoyalPet",
+ "name": "stock-overview",
+ "owner": "Administrator",
+ "page_name": "stock-overview",
+ "roles": [
+  {"role": "System Manager"},
+  {"role": "Stock Manager"},
+  {"role": "Stock User"},
+  {"role": "Purchase Manager"},
+  {"role": "Sales Manager"}
+ ],
+ "script": null,
+ "standard": "Yes",
+ "style": null,
+ "title": "المخزون"
+}
