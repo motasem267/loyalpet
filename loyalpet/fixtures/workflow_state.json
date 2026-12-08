@@ -4,9 +4,9 @@
   "doctype": "Workflow State",
   "icon": "",
   "modified": "2026-07-27 04:49:27.458607",
-  "name": "قيد المراجعة",
+  "name": "قيد التجهيز",
   "style": "",
-  "workflow_state_name": "قيد المراجعة"
+  "workflow_state_name": "قيد التجهيز"
  },
  {
   "docstatus": 0,
@@ -31,9 +31,9 @@
   "doctype": "Workflow State",
   "icon": "",
   "modified": "2026-07-27 04:49:27.559100",
-  "name": "تم الاستلام",
+  "name": "تم التسليم",
   "style": "",
-  "workflow_state_name": "تم الاستلام"
+  "workflow_state_name": "تم التسليم"
  },
  {
   "docstatus": 0,

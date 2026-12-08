@@ -9,7 +9,7 @@ from loyalpet.api.orders import (
 	SALES_ORDER_WEBHOOK,
 	STATE_AWAITING_TRANSFER,
 	STATE_OUT_FOR_DELIVERY,
-	STATE_UNDER_REVIEW,
+	STATE_PREPARING,
 )
 from loyalpet.events.webhook_utils import notify_webhook
 
@@ -18,7 +18,7 @@ TRANSFER_MODE_OF_PAYMENT = "حوالة"
 # الموظف يقدر يعدّل محتوى الطلب من الديسك بس في الحالتين دول — غير كده
 # مقفول (الطلب بدأ يتجهز فعليًا أو خلص). ده منفصل تمامًا عن EDITABLE_STATES
 # بتاعة الزبون في loyalpet.api.orders (صلاحيات مختلفة لجهتين مختلفتين).
-DESK_CONTENT_EDITABLE_STATES = (STATE_UNDER_REVIEW, STATE_OUT_FOR_DELIVERY)
+DESK_CONTENT_EDITABLE_STATES = (STATE_PREPARING, STATE_OUT_FOR_DELIVERY)
 
 # الحقول اللي بتتحسب "محتوى" للطلب -- أي تغيير فيهم برا الحالتين فوق يترفض
 CONTENT_FIELDS = (
@@ -38,7 +38,7 @@ class CustomSalesOrder(SalesOrder):
 
 	def _guard_content_edit(self):
 		"""تعديل محتوى الطلب (الأصناف، العنوان، طريقة الدفع...) من الديسك
-		مسموح بس في "قيد المراجعة" و"قيد التوصيل". تغيير custom_workflow_state
+		مسموح بس في "قيد التجهيز" و"قيد التوصيل". تغيير custom_workflow_state
 		نفسه (أزرار الـ Workflow) مش "محتوى"، فمسموح من أي حالة."""
 		if self.is_new():
 			return
@@ -64,7 +64,7 @@ class CustomSalesOrder(SalesOrder):
 
 	# الويب هوك "LoyalPet Sales Order Sync" مربوط بـ on_update، وفرابي ما بيشغّلهوش
 	# لما الطلب المعتمد يتنقل بين حالاته (on_update_after_submit) ولا وقت الإلغاء
-	# (on_cancel)، فلارافيل ما كانش بيعرف بـ "تم الاستلام"/"تعذر الاستلام"/"ملغي".
+	# (on_cancel)، فلارافيل ما كانش بيعرف بـ "تم التسليم"/"تعذر الاستلام"/"ملغي".
 	def on_update_after_submit(self):
 		super().on_update_after_submit()
 		self._notify_state_change()
@@ -78,14 +78,14 @@ class CustomSalesOrder(SalesOrder):
 			notify_webhook(self, SALES_ORDER_WEBHOOK)
 
 	def _is_transfer_confirmation(self):
-		"""الموظف طابق الإيصال ونقل الطلب "بانتظار تأكيد الحوالة" -> "قيد المراجعة"
+		"""الموظف طابق الإيصال ونقل الطلب "بانتظار تأكيد الحوالة" -> "قيد التجهيز"
 		(عن طريق الـ Workflow). تنقّل الزبون بين الحالتين ما يمرش من هني، لأنه
 		بيحصل مباشرة على الداتابيز (loyalpet.api.orders._set_state)."""
 		before = self.get_doc_before_save()
 		return (
 			before
 			and before.custom_workflow_state == STATE_AWAITING_TRANSFER
-			and self.custom_workflow_state == STATE_UNDER_REVIEW
+			and self.custom_workflow_state == STATE_PREPARING
 			and self.custom_payment_method == BANK_TRANSFER
 			and not self.custom_transfer_payment_entry
 		)

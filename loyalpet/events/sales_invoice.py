@@ -68,9 +68,9 @@ def validate(doc, method):
 		if not item.sales_order:
 			continue
 		state = frappe.db.get_value("Sales Order", item.sales_order, "custom_workflow_state")
-		if state != "تم الاستلام":
+		if state != "تم التسليم":
 			frappe.throw(
-				_("Sales Order {0} must be in تم الاستلام state before creating an invoice (current state: {1}).").format(
+				_("Sales Order {0} must be in تم التسليم state before creating an invoice (current state: {1}).").format(
 					frappe.bold(item.sales_order), frappe.bold(state or "Unknown")
 				)
 			)

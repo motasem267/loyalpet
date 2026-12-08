@@ -3,7 +3,7 @@ frappe.ui.form.on("Sales Order", {
 		// Always remove the default ERPNext "Create > Sales Invoice" button
 		frm.remove_custom_button(__("Sales Invoice"), __("Create"));
 
-		if (frm.doc.custom_workflow_state === "تم الاستلام" && frappe.model.can_create("Sales Invoice")) {
+		if (frm.doc.custom_workflow_state === "تم التسليم" && frappe.model.can_create("Sales Invoice")) {
 			// Re-add it with direct open (no background notification)
 			frm.add_custom_button(__("Sales Invoice"), () => {
 				frappe.call({
@@ -21,10 +21,10 @@ frappe.ui.form.on("Sales Order", {
 			}, __("Create"));
 		}
 
-		// طلب لسه "قيد المراجعة" أو "بانتظار تأكيد الحوالة" (Draft) — محرك الـ Workflow
+		// طلب لسه "قيد التجهيز" أو "بانتظار تأكيد الحوالة" (Draft) — محرك الـ Workflow
 		// مايسمحش بانتقال Draft->Cancelled عادي، فبنعرض زرار مباشر بيستخدم reject_sales_order
 		const awaiting_transfer = frm.doc.custom_workflow_state === "بانتظار تأكيد الحوالة";
-		if ((frm.doc.custom_workflow_state === "قيد المراجعة" || awaiting_transfer) && frm.doc.docstatus === 0) {
+		if ((frm.doc.custom_workflow_state === "قيد التجهيز" || awaiting_transfer) && frm.doc.docstatus === 0) {
 			frm.add_custom_button(__("رفض الطلب"), () => {
 				frappe.prompt(
 					{

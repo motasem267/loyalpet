@@ -4,10 +4,10 @@ const erpnext_sales_order_onload = frappe.listview_settings["Sales Order"].onloa
 
 // نفس الحالات المعرّفة في الـ Workflow (hooks.py -> fixtures -> Workflow State)
 const LOYALPET_ORDER_STATES = [
-	"قيد المراجعة",
+	"قيد التجهيز",
 	"بانتظار تأكيد الحوالة",
 	"قيد التوصيل",
-	"تم الاستلام",
+	"تم التسليم",
 	"مكتملة",
 	"خطأ في عملية الدفع",
 	"تعذر الاستلام",

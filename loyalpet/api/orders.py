@@ -11,12 +11,12 @@ from loyalpet.api.coupons import (
 from loyalpet.events.wallet import has_sufficient_balance
 from loyalpet.events.webhook_utils import notify_webhook
 
-STATE_UNDER_REVIEW = "قيد المراجعة"
+STATE_PREPARING = "قيد التجهيز"
 STATE_AWAITING_TRANSFER = "بانتظار تأكيد الحوالة"
 STATE_OUT_FOR_DELIVERY = "قيد التوصيل"
 STATE_CANCELLED = "ملغي"
 # الحالات اللي الزبون يقدر يعدّل ويلغي فيها (الاثنين Draft في الـ Workflow)
-EDITABLE_STATES = (STATE_UNDER_REVIEW, STATE_AWAITING_TRANSFER)
+EDITABLE_STATES = (STATE_PREPARING, STATE_AWAITING_TRANSFER)
 
 PAYMENT_METHODS = ("cash_on_delivery", "wallet", "card_on_delivery", "bank_transfer")
 BANK_TRANSFER = "bank_transfer"
@@ -29,7 +29,7 @@ def create_sales_order(customer_id, items, payment_method, recipient_name,
 						recipient_phone, delivery_address, notes=None, delivery_date=None,
 						transfer_receipt=None, coupon_code=None):
 	"""
-	إنشاء Sales Order من Laravel — يتسجل "قيد المراجعة" وينتظر موافقة الموظف،
+	إنشاء Sales Order من Laravel — يتسجل "قيد التجهيز" وينتظر موافقة الموظف،
 	ومع الحوالة يتسجل "بانتظار تأكيد الحوالة" لين الموظف يطابق الإيصال.
 	الخصم الفعلي من المحفظة بيحصل بعدين وقت الفوترة، هنا بس فحص مبدئي للرصيد.
 	POST /api/method/loyalpet.api.orders.create_sales_order
@@ -54,7 +54,7 @@ def create_sales_order(customer_id, items, payment_method, recipient_name,
 	doc.custom_recipient_phone = recipient_phone
 	doc.custom_delivery_address = delivery_address
 	doc.custom_notes = notes
-	doc.custom_workflow_state = STATE_UNDER_REVIEW
+	doc.custom_workflow_state = STATE_PREPARING
 	if coupon:
 		doc.coupon_code = coupon.name
 	if payment_method == BANK_TRANSFER:
@@ -62,7 +62,7 @@ def create_sales_order(customer_id, items, payment_method, recipient_name,
 	_set_items(doc, items)
 
 	# الـ Workflow ما يسمحش بإنشاء مستند في حالة غير الأولى، فالطلب يتسجل
-	# "قيد المراجعة" وبعدين ينقل للحوالة مباشرة على الداتابيز.
+	# "قيد التجهيز" وبعدين ينقل للحوالة مباشرة على الداتابيز.
 	doc.insert(ignore_permissions=True)
 	# بعد insert عشان grand_total يكون محسوب (بعد الخصم لو فيه كوبون) — الـ
 	# throw بيعمل rollback للطلب كله
@@ -85,7 +85,7 @@ def update_sales_order(name, customer_id, recipient_name=None, recipient_phone=N
 						payment_method=None, items=None, transfer_receipt=None,
 						coupon_code=None):
 	"""
-	تعديل طلب من الزبون وهو لسه "قيد المراجعة" أو "بانتظار تأكيد الحوالة".
+	تعديل طلب من الزبون وهو لسه "قيد التجهيز" أو "بانتظار تأكيد الحوالة".
 	أي حقل مش مبعوت (None) ما يتغيرش. items لو اتبعتت تكون القائمة كاملة بعد
 	التعديل وبتستبدل الأصناف الحالية. coupon_code: "" معناها شيل الكوبون
 	الحالي، None معناها ما تغيرش.
@@ -151,7 +151,7 @@ def update_sales_order(name, customer_id, recipient_name=None, recipient_phone=N
 			increment_usage(doc.coupon_code)
 
 	# التنقل بين الحالتين حسب طريقة الدفع — آخر خطوة، بعد ما كل الفحوصات عدّت
-	new_state = STATE_AWAITING_TRANSFER if is_transfer else STATE_UNDER_REVIEW
+	new_state = STATE_AWAITING_TRANSFER if is_transfer else STATE_PREPARING
 	if new_state != doc.custom_workflow_state:
 		_set_state(doc, new_state, notify=True)
 
@@ -170,7 +170,7 @@ def update_sales_order(name, customer_id, recipient_name=None, recipient_phone=N
 @frappe.whitelist()
 def cancel_sales_order(name, customer_id):
 	"""
-	إلغاء طلب من الزبون وهو لسه "قيد المراجعة" أو "بانتظار تأكيد الحوالة".
+	إلغاء طلب من الزبون وهو لسه "قيد التجهيز" أو "بانتظار تأكيد الحوالة".
 	الطلب ما يتمسحش، يقعد مسجل بحالة "ملغي".
 	POST /api/method/loyalpet.api.orders.cancel_sales_order
 	"""
@@ -182,12 +182,12 @@ def cancel_sales_order(name, customer_id):
 @frappe.whitelist()
 def reject_sales_order(name, reason=None):
 	"""
-	رفض طلب لسه "قيد المراجعة" أو "بانتظار تأكيد الحوالة" (Draft).
+	رفض طلب لسه "قيد التجهيز" أو "بانتظار تأكيد الحوالة" (Draft).
 	رفض الحوالة لازم يكون معاه سبب، يتكتب في custom_rejection_reason ويوصل للزبون.
 	"""
 	current_state = frappe.db.get_value("Sales Order", name, "custom_workflow_state")
 	if current_state not in EDITABLE_STATES:
-		frappe.throw(_("الطلب مش في حالة قيد المراجعة (الحالة الحالية: {0})").format(current_state))
+		frappe.throw(_("الطلب مش في حالة قيد التجهيز (الحالة الحالية: {0})").format(current_state))
 	if current_state == STATE_AWAITING_TRANSFER and not (reason or "").strip():
 		frappe.throw(_("اكتب سبب رفض الحوالة"))
 
@@ -257,7 +257,7 @@ def _check_wallet_balance(doc):
 
 def _set_state(doc, state, notify):
 	"""تغيير الحالة بطلب من الزبون — مباشرة على الداتابيز، لأن الـ Workflow ما
-	فيهوش انتقالات بين "قيد المراجعة" و"بانتظار تأكيد الحوالة" (الانتقال الوحيد
+	فيهوش انتقالات بين "قيد التجهيز" و"بانتظار تأكيد الحوالة" (الانتقال الوحيد
 	المعرّف هو تأكيد الموظف للحوالة)."""
 	frappe.db.set_value("Sales Order", doc.name, "custom_workflow_state", state)
 	doc.custom_workflow_state = state

@@ -12,3 +12,4 @@ loyalpet.patches.setup_item_quick_entry
 loyalpet.patches.setup_item_price_editable
 loyalpet.patches.setup_card_transfer_payment_modes
 loyalpet.patches.switch_to_arabic
+loyalpet.patches.rename_order_states

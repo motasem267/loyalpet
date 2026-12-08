@@ -20,7 +20,7 @@
     "parentfield": "states",
     "parenttype": "Workflow",
     "send_email": 1,
-    "state": "قيد المراجعة",
+    "state": "قيد التجهيز",
     "update_field": null,
     "update_value": null,
     "workflow_builder_id": null
@@ -52,7 +52,7 @@
     "parentfield": "states",
     "parenttype": "Workflow",
     "send_email": 1,
-    "state": "تم الاستلام",
+    "state": "تم التسليم",
     "update_field": null,
     "update_value": null,
     "workflow_builder_id": null
@@ -149,7 +149,7 @@
     "parentfield": "transitions",
     "parenttype": "Workflow",
     "send_email_to_creator": 0,
-    "state": "قيد المراجعة",
+    "state": "قيد التجهيز",
     "workflow_builder_id": null
    },
    {
@@ -157,7 +157,7 @@
     "allow_self_approval": 1,
     "allowed": "Sales Manager",
     "condition": null,
-    "next_state": "تم الاستلام",
+    "next_state": "تم التسليم",
     "parent": "Sales Order Workflow",
     "parentfield": "transitions",
     "parenttype": "Workflow",
@@ -201,7 +201,7 @@
     "parentfield": "transitions",
     "parenttype": "Workflow",
     "send_email_to_creator": 0,
-    "state": "تم الاستلام",
+    "state": "تم التسليم",
     "workflow_builder_id": null
    },
    {
@@ -235,7 +235,7 @@
     "allow_self_approval": 1,
     "allowed": "Sales Manager",
     "condition": null,
-    "next_state": "تم الاستلام",
+    "next_state": "تم التسليم",
     "parent": "Sales Order Workflow",
     "parentfield": "transitions",
     "parenttype": "Workflow",
@@ -274,7 +274,7 @@
     "allow_self_approval": 1,
     "allowed": "Sales Manager",
     "condition": null,
-    "next_state": "قيد المراجعة",
+    "next_state": "قيد التجهيز",
     "parent": "Sales Order Workflow",
     "parentfield": "transitions",
     "parenttype": "Workflow",
