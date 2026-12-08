@@ -6,10 +6,12 @@ from erpnext.selling.doctype.sales_order.sales_order import SalesOrder
 
 from loyalpet.api.orders import (
 	BANK_TRANSFER,
+	SALES_ORDER_WEBHOOK,
 	STATE_AWAITING_TRANSFER,
 	STATE_OUT_FOR_DELIVERY,
 	STATE_UNDER_REVIEW,
 )
+from loyalpet.events.webhook_utils import notify_webhook
 
 TRANSFER_MODE_OF_PAYMENT = "حوالة"
 
@@ -59,6 +61,21 @@ class CustomSalesOrder(SalesOrder):
 		super().on_update()
 		if self._is_transfer_confirmation():
 			self._create_transfer_payment_entry()
+
+	# الويب هوك "LoyalPet Sales Order Sync" مربوط بـ on_update، وفرابي ما بيشغّلهوش
+	# لما الطلب المعتمد يتنقل بين حالاته (on_update_after_submit) ولا وقت الإلغاء
+	# (on_cancel)، فلارافيل ما كانش بيعرف بـ "تم الاستلام"/"تعذر الاستلام"/"ملغي".
+	def on_update_after_submit(self):
+		super().on_update_after_submit()
+		self._notify_state_change()
+
+	def on_cancel(self):
+		super().on_cancel()
+		self._notify_state_change()
+
+	def _notify_state_change(self):
+		if self.has_value_changed("custom_workflow_state"):
+			notify_webhook(self, SALES_ORDER_WEBHOOK)
 
 	def _is_transfer_confirmation(self):
 		"""الموظف طابق الإيصال ونقل الطلب "بانتظار تأكيد الحوالة" -> "قيد المراجعة"

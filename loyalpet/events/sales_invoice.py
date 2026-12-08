@@ -2,7 +2,9 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
+from loyalpet.api.orders import SALES_ORDER_WEBHOOK
 from loyalpet.events.wallet import has_sufficient_balance
+from loyalpet.events.webhook_utils import notify_webhook
 
 # طريقة الدفع على الطلب -> Mode of Payment، والحساب يتجاب من إعداد طريقة الدفع
 # نفسها باش الحسابات تفرّق بين النقدي والبطاقة والحوالة.
@@ -147,6 +149,8 @@ def _set_linked_orders_state(doc, state):
 			continue
 		seen.add(item.sales_order)
 		frappe.db.set_value("Sales Order", item.sales_order, "custom_workflow_state", state)
+		# db.set_value ما بيفعّلش الويب هوك، فنبلّغ لارافيل يدوي
+		notify_webhook(frappe.get_doc("Sales Order", item.sales_order), SALES_ORDER_WEBHOOK)
 
 
 def _wallet_has_sufficient_balance(doc):
