@@ -61,12 +61,13 @@ loyalpet.StockOverview = class StockOverview {
 					<td>${row.item_name} <span class="text-muted small">(${row.item_code})</span></td>
 					<td>${row.purchased_qty} ${row.stock_uom}</td>
 					<td>${row.sold_qty} ${row.stock_uom}</td>
+					<td>${row.adjusted_qty} ${row.stock_uom}</td>
 					<td style="color: ${remaining_color}; font-weight: 600;">${row.remaining_qty} ${row.stock_uom}</td>
 				</tr>
 			`;
 					})
 					.join("")
-			: `<tr><td colspan="4" class="text-muted text-center">${__("مافيش أصناف مخزنية")}</td></tr>`;
+			: `<tr><td colspan="5" class="text-muted text-center">${__("مافيش أصناف مخزنية")}</td></tr>`;
 
 		this.body.html(`
 			<table class="table table-bordered">
@@ -75,6 +76,7 @@ loyalpet.StockOverview = class StockOverview {
 						<th>${__("المنتج")}</th>
 						<th>${__("كمية الشراء")}</th>
 						<th>${__("كمية البيع")}</th>
+						<th>${__("رصيد افتتاحي وتعديلات")}</th>
 						<th>${__("المتبقي")}</th>
 					</tr>
 				</thead>
