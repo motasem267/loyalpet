@@ -1,8 +1,9 @@
 import frappe
 from frappe import _
-from frappe.utils import flt
+from frappe.utils import flt, getdate, nowdate
 from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 from erpnext.accounts.doctype.sales_invoice.sales_invoice import get_bank_cash_account
+from erpnext.accounts.utils import get_balance_on
 
 ALLOWED_ROLES = ("System Manager", "Accounts Manager", "Purchase Manager")
 
@@ -18,45 +19,69 @@ def get_supplier_ledger(supplier):
 	if not supplier:
 		frappe.throw(_("اختار مورد"))
 
+	today = getdate(nowdate())
 	invoices = frappe.get_all(
 		"Purchase Invoice",
-		filters={"supplier": supplier, "docstatus": 1, "outstanding_amount": [">", 0]},
-		fields=["name", "posting_date", "grand_total", "outstanding_amount", "currency"],
-		order_by="posting_date asc",
+		filters={"supplier": supplier, "docstatus": 1},
+		fields=["name", "bill_no", "posting_date", "due_date", "grand_total", "outstanding_amount", "is_return"],
+		order_by="posting_date desc, creation desc",
 	)
 	for inv in invoices:
-		inv["paid_amount"] = flt(inv["grand_total"]) - flt(inv["outstanding_amount"])
+		inv["paid_amount"] = 0 if inv.is_return else flt(inv.grand_total) - flt(inv.outstanding_amount)
+		inv["state"] = _invoice_state(inv, today)
 
 	payments = frappe.db.sql(
 		"""
 		select
-			pe.name, pe.posting_date, pe.paid_amount, pe.mode_of_payment, pe.reference_no,
-			group_concat(distinct per.reference_name separator ', ') as against_invoices
+			pe.name, pe.posting_date, pe.payment_type, pe.paid_amount, pe.received_amount,
+			pe.mode_of_payment, pe.reference_no, pe.unallocated_amount,
+			group_concat(distinct per.reference_name separator '، ') as against_invoices
 		from `tabPayment Entry` pe
 		left join `tabPayment Entry Reference` per
 			on per.parent = pe.name and per.reference_doctype = 'Purchase Invoice'
 		where pe.docstatus = 1 and pe.party_type = 'Supplier' and pe.party = %(supplier)s
 		group by pe.name
 		order by pe.posting_date desc, pe.creation desc
-		limit 200
 		""",
 		{"supplier": supplier},
 		as_dict=True,
 	)
 
-	total_invoices = sum(flt(i["grand_total"]) for i in invoices)
-	total_paid = sum(flt(i["paid_amount"]) for i in invoices)
-	total_remaining = sum(flt(i["outstanding_amount"]) for i in invoices)
+	bills = [i for i in invoices if not i.is_return]
+	paid_out = sum(flt(p.paid_amount) for p in payments if p.payment_type == "Pay")
+	refunded = sum(flt(p.received_amount) for p in payments if p.payment_type == "Receive")
+	states = [i.state for i in invoices]
 
 	return {
+		"supplier": frappe.db.get_value(
+			"Supplier", supplier, ["supplier_name", "supplier_group", "mobile_no"], as_dict=True
+		),
 		"invoices": invoices,
 		"payments": payments,
 		"totals": {
-			"total_invoices": total_invoices,
-			"total_paid": total_paid,
-			"total_remaining": total_remaining,
+			"invoices_total": sum(flt(i.grand_total) for i in bills),
+			"invoices_count": len(bills),
+			"returns_total": sum(abs(flt(i.grand_total)) for i in invoices if i.is_return),
+			"paid_total": paid_out - refunded,
+			"payments_count": len(payments),
+			"unallocated_total": sum(flt(p.unallocated_amount) for p in payments if p.payment_type == "Pay"),
+			# من دفتر الحسابات مباشرة: بيحسب المرتجعات والدفعات غير الموزعة وأي قيد يومية
+			"balance": -flt(get_balance_on(party_type="Supplier", party=supplier)),
+			"counts": {s: states.count(s) for s in ("paid", "partly", "unpaid", "overdue", "return")},
 		},
 	}
+
+
+def _invoice_state(inv, today):
+	if inv.is_return:
+		return "return"
+	if flt(inv.outstanding_amount) <= 0.005:
+		return "paid"
+	if inv.due_date and getdate(inv.due_date) < today:
+		return "overdue"
+	if flt(inv.paid_amount) > 0:
+		return "partly"
+	return "unpaid"
 
 
 @frappe.whitelist()
