@@ -54,6 +54,7 @@ loyalpet.StockOverview = class StockOverview {
 		this.page = page;
 		this.rows = [];
 		this.filter = "all";
+		this.uom = "all";
 		this.sort = { key: "item_name", dir: "asc" };
 		this.make();
 		this.refresh();
@@ -80,8 +81,12 @@ loyalpet.StockOverview = class StockOverview {
 		this.body = $('<div class="so-wrap"></div>').appendTo(this.page.main);
 		this.body.html(`<div class="so-card so-empty">${__("جاري التحميل...")}</div>`);
 
-		this.body.on("click", ".so-filters .btn", (e) => {
+		this.body.on("click", ".so-filters .btn[data-filter]", (e) => {
 			this.filter = $(e.currentTarget).attr("data-filter");
+			this.render();
+		});
+		this.body.on("click", ".so-filters .btn[data-uom]", (e) => {
+			this.uom = $(e.currentTarget).attr("data-uom");
 			this.render();
 		});
 		this.body.on("click", ".so-table th[data-sort]", (e) => {
@@ -128,29 +133,37 @@ loyalpet.StockOverview = class StockOverview {
 	}
 
 	render() {
+		const esc = frappe.utils.escape_html;
 		const term = (this.search_field.get_value() || "").trim().toLowerCase();
 		const searched = this.rows
 			.map((r) => Object.assign(r, { state: this.state_of(r) }))
 			.filter((r) => !term || `${r.item_name} ${r.item_code}`.toLowerCase().includes(term));
 
+		// الوحدات من المنتجات نفسها (Kg، Nos، ...)، وأعدادها قبل فلتر الحالة
+		const uoms = [...new Set(this.rows.map((r) => r.stock_uom).filter(Boolean))].sort();
+		if (this.uom !== "all" && !uoms.includes(this.uom)) this.uom = "all";
+		const by_uom = searched.filter((r) => this.uom === "all" || r.stock_uom === this.uom);
+
 		const filters = this.filters();
 		const active = filters.find((f) => f.key === this.filter) || filters[0];
-		const shown = searched.filter(active.match).sort((a, b) => this.compare(a, b));
+		const shown = by_uom.filter(active.match).sort((a, b) => this.compare(a, b));
 
-		const chips = filters
-			.map((f) => {
-				const n = searched.filter(f.match).length;
-				const cls = f.key === active.key ? "btn-primary" : "btn-default";
-				return `<button class="btn btn-xs ${cls}" data-filter="${f.key}">${__(f.label)}<span class="so-count">${n}</span></button>`;
-			})
+		const chip = (attr, value, label, n, on) =>
+			`<button class="btn btn-xs ${on ? "btn-primary" : "btn-default"}" ${attr}="${esc(value)}">${label}<span class="so-count">${n}</span></button>`;
+		const status_chips = filters
+			.map((f) => chip("data-filter", f.key, __(f.label), by_uom.filter(f.match).length, f.key === active.key))
+			.join("");
+		const uom_chips = [chip("data-uom", "all", __("كل الوحدات"), searched.length, this.uom === "all")]
+			.concat(uoms.map((u) => chip("data-uom", u, esc(__(u)), searched.filter((r) => r.stock_uom === u).length, this.uom === u)))
 			.join("");
 
 		this.body.html(`
 			<div class="so-card">
 				<div class="so-bar">
-					<div class="so-filters">${chips}</div>
+					<div class="so-filters">${status_chips}</div>
 					<div class="so-hint">${__("{0} منتج — اضغط على عنوان أي عمود للترتيب", [shown.length])}</div>
 				</div>
+				${uoms.length > 1 ? `<div class="so-bar"><div class="so-filters"><span class="so-hint">${__("الوحدة:")}</span>${uom_chips}</div></div>` : ""}
 				<div class="so-table-wrap">${this.table_html(shown)}</div>
 			</div>`);
 	}
@@ -167,7 +180,7 @@ loyalpet.StockOverview = class StockOverview {
 
 	table_html(rows) {
 		const esc = frappe.utils.escape_html;
-		const qty = (v, uom) => `${frappe.format(v, { fieldtype: "Float" }, { inline: true })} ${esc(uom || "")}`;
+		const qty = (v, uom) => `${frappe.format(v, { fieldtype: "Float" }, { inline: true })} ${esc(uom ? __(uom) : "")}`;
 		const head = SO_COLUMNS.map((c) => {
 			const arrow = this.sort.key === c.key ? `<span class="so-arrow">${this.sort.dir === "asc" ? "▲" : "▼"}</span>` : "";
 			return `<th data-sort="${c.key}" class="${c.text ? "" : "so-num"}">${__(c.label)}${arrow}</th>`;
