@@ -24,7 +24,8 @@ def get_stock_overview():
 			item.stock_uom,
 			coalesce(mv.purchased, 0) as purchased_qty,
 			coalesce(mv.sold, 0) as sold_qty,
-			coalesce(remaining.qty, 0) as remaining_qty
+			coalesce(remaining.qty, 0) as remaining_qty,
+			coalesce(reorder.level, 0) as reorder_level
 		from `tabItem` item
 		left join (
 			select
@@ -42,6 +43,11 @@ def get_stock_overview():
 			from `tabBin`
 			group by item_code
 		) remaining on remaining.item_code = item.item_code
+		left join (
+			select parent, max(warehouse_reorder_level) as level
+			from `tabItem Reorder`
+			group by parent
+		) reorder on reorder.parent = item.item_code
 		where item.disabled = 0 and item.is_stock_item = 1 and item.has_variants = 0
 		order by item.item_name
 		""",
