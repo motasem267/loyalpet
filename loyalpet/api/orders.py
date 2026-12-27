@@ -64,6 +64,8 @@ def create_sales_order(customer_id, items, payment_method, recipient_name,
 	# الـ Workflow ما يسمحش بإنشاء مستند في حالة غير الأولى، فالطلب يتسجل
 	# "قيد التجهيز" وبعدين ينقل للحوالة مباشرة على الداتابيز.
 	doc.insert(ignore_permissions=True)
+	# بعد insert عشان الباقات تتفك لمكوّناتها (packed_items) والكميات بوحدة المخزن
+	_check_stock(doc)
 	# بعد insert عشان grand_total يكون محسوب (بعد الخصم لو فيه كوبون) — الـ
 	# throw بيعمل rollback للطلب كله
 	_check_wallet_balance(doc)
@@ -141,6 +143,7 @@ def update_sales_order(name, customer_id, recipient_name=None, recipient_phone=N
 		check_coupon_validity(coupon, customer_id, item_codes)
 
 	doc.save(ignore_permissions=True)
+	_check_stock(doc)
 	# بعد save عشان grand_total الجديد يكون محسوب — الـ throw بيعمل rollback للتعديل كله
 	_check_wallet_balance(doc)
 
@@ -250,6 +253,20 @@ def _set_items(doc, items):
 		doc.append("items", row)
 
 
+def _check_stock(doc):
+	# import جوه الدالة: stock_sync نفسه بيستورد ثوابت الحالات من هنا
+	from loyalpet.events.stock_sync import check_order_stock
+
+	check_order_stock(doc)
+
+
+def _push_stock_for(doc):
+	# الطلب المسودة اتلغى بـ db.set_value (ما بيمرش بـ hooks)، فكميته ترجع متاحة
+	from loyalpet.events.stock_sync import on_sales_order_change
+
+	on_sales_order_change(doc, None)
+
+
 def _check_wallet_balance(doc):
 	if doc.custom_payment_method == "wallet" and not has_sufficient_balance(doc.customer, doc.grand_total):
 		frappe.throw(_("الرصيد غير كافٍ في المحفظة"))
@@ -275,6 +292,7 @@ def _mark_cancelled(name):
 	coupon_code = frappe.db.get_value("Sales Order", name, "coupon_code")
 
 	frappe.db.set_value("Sales Order", name, "custom_workflow_state", STATE_CANCELLED)
+	_push_stock_for(frappe.get_doc("Sales Order", name))
 	frappe.db.commit()
 
 	if coupon_code:

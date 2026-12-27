@@ -95,6 +95,18 @@ doc_events = {
 		"before_cancel": "loyalpet.events.sales_invoice.before_cancel",
 		"on_cancel": "loyalpet.events.sales_invoice.on_cancel",
 	},
+	# تحديث فوري لكميات Stores - LP عند لارافيل (loyalpet.events.stock_sync)
+	"Stock Ledger Entry": {
+		"on_submit": "loyalpet.events.stock_sync.on_stock_ledger_entry",
+		"on_cancel": "loyalpet.events.stock_sync.on_stock_ledger_entry",
+	},
+	"Sales Order": {
+		"on_update": "loyalpet.events.stock_sync.on_sales_order_change",
+		"on_submit": "loyalpet.events.stock_sync.on_sales_order_change",
+		"on_cancel": "loyalpet.events.stock_sync.on_sales_order_change",
+		"on_update_after_submit": "loyalpet.events.stock_sync.on_sales_order_change",
+		"on_trash": "loyalpet.events.stock_sync.on_sales_order_change",
+	},
 	"Wallet Transaction": {
 		"validate": "loyalpet.events.wallet.validate",
 		"on_trash": "loyalpet.events.wallet.on_trash",
