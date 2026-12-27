@@ -81,6 +81,7 @@ after_migrate = ["loyalpet.setup.webhooks.configure_webhooks"]
 
 override_doctype_class = {
 	"Sales Order": "loyalpet.overrides.sales_order.CustomSalesOrder",
+	"Purchase Invoice": "loyalpet.overrides.purchase_invoice.CustomPurchaseInvoice",
 }
 
 doc_events = {
@@ -91,6 +92,8 @@ doc_events = {
 		"before_validate": "loyalpet.events.sales_invoice.before_validate",
 		"validate": "loyalpet.events.sales_invoice.validate",
 		"on_submit": "loyalpet.events.sales_invoice.on_submit",
+		"before_cancel": "loyalpet.events.sales_invoice.before_cancel",
+		"on_cancel": "loyalpet.events.sales_invoice.on_cancel",
 	},
 	"Wallet Transaction": {
 		"validate": "loyalpet.events.wallet.validate",
@@ -155,6 +158,8 @@ doctype_js = {
 	"Wallet": "public/js/wallet.js",
 	"Item": "public/js/item.js",
 	"App Notification": "public/js/app_notification.js",
+	"Purchase Invoice": "public/js/invoice_edit.js",
+	"Sales Invoice": "public/js/invoice_edit.js",
 }
 
 doctype_list_js = {

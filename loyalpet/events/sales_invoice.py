@@ -16,6 +16,7 @@ PAYMENT_MODE_MAP = {
 }
 
 STATE_COMPLETED = "مكتملة"
+STATE_DELIVERED = "تم التسليم"
 STATE_PAYMENT_ERROR = "خطأ في عملية الدفع"
 
 
@@ -42,8 +43,11 @@ def _allocate_transfer_advances(doc):
 
 	other_rows = [r for r in doc.get("advances") if r.reference_name not in payment_entries]
 	doc.set("advances", other_rows)
+	# الإجمالي لازم يتحسب من جديد قبل التوزيع: لو الفاتورة اتعدّلت (كمية/سعر)
+	# grand_total لسه القديم لحد ما validate يحسبه
+	doc.calculate_taxes_and_totals()
 
-	remaining = (doc.get("rounded_total") or doc.grand_total) - sum(flt(r.allocated_amount) for r in other_rows)
+	remaining =(doc.get("rounded_total") or doc.grand_total) - sum(flt(r.allocated_amount) for r in other_rows)
 	for entry in doc.get_advance_entries():
 		if entry.reference_type != "Payment Entry" or entry.reference_name not in payment_entries:
 			continue
@@ -68,7 +72,7 @@ def validate(doc, method):
 		if not item.sales_order:
 			continue
 		state = frappe.db.get_value("Sales Order", item.sales_order, "custom_workflow_state")
-		if state != "تم التسليم":
+		if state != STATE_DELIVERED:
 			frappe.throw(
 				_("Sales Order {0} must be in تم التسليم state before creating an invoice (current state: {1}).").format(
 					frappe.bold(item.sales_order), frappe.bold(state or "Unknown")
@@ -133,6 +137,62 @@ def on_submit(doc, method):
 	_set_linked_orders_state(doc, STATE_COMPLETED)
 
 
+def before_cancel(doc, method):
+	"""سند الدفع اللي اتعمل تلقائي وقت الاعتماد (_create_payment_entry) يتلغى مع
+	الفاتورة — لو قعد، الزبون يطلع دافع مرتين لما النسخة المعدّلة تتعتمد."""
+	if doc.is_return:
+		return
+	cancel_auto_payment_entries(doc)
+
+
+def cancel_auto_payment_entries(doc):
+	"""السند التلقائي = مربوط بالفاتورة دي في المراجع، وعليه رقمها في reference_no
+	(ERPNext بيكتب remarks بنفسه، فما ينفعش نتعرف عليه منها). الشرطين مع بعض عشان
+	ما نلمسش سند تاني صادف إن عليه نفس الرقم."""
+	for pe in frappe.db.sql_list(
+		"""
+		select distinct pe.name
+		from `tabPayment Entry` pe
+		join `tabPayment Entry Reference` ref on ref.parent = pe.name
+		where pe.docstatus = 1 and pe.payment_type = 'Receive'
+			and pe.party = %(customer)s and pe.reference_no = %(invoice)s
+			and ref.reference_doctype = 'Sales Invoice' and ref.reference_name = %(invoice)s
+		""",
+		{"customer": doc.customer, "invoice": doc.name},
+	):
+		frappe.get_doc("Payment Entry", pe).cancel()
+
+
+def on_cancel(doc, method):
+	"""يرجّع اللي عمله on_submit: فلوس المحفظة ترجع للزبون، والطلب يرجع "تم التسليم"
+	عشان ينفع يتفوتر من جديد (النسخة المعدّلة)."""
+	if doc.is_return:
+		return
+	_refund_wallet(doc)
+	_set_linked_orders_state(doc, STATE_DELIVERED, only_if=STATE_COMPLETED)
+
+
+def _refund_wallet(doc):
+	debit = frappe.db.get_value(
+		"Wallet Transaction",
+		{"reference": doc.name, "source": "order_payment", "type": "debit"},
+		["wallet", "amount"],
+		as_dict=True,
+	)
+	if not debit or frappe.db.exists("Wallet Transaction", {"reference": doc.name, "source": "order_refund"}):
+		return
+	frappe.get_doc({
+		"doctype": "Wallet Transaction",
+		"wallet": debit.wallet,
+		"customer": doc.customer,
+		"type": "credit",
+		"amount": debit.amount,
+		"source": "order_refund",
+		"reference": doc.name,
+		"status": "Completed",
+	}).insert(ignore_permissions=True)
+
+
 def _get_payment_method(doc):
 	for item in doc.items:
 		if item.sales_order:
@@ -142,12 +202,14 @@ def _get_payment_method(doc):
 	return "cash_on_delivery"
 
 
-def _set_linked_orders_state(doc, state):
+def _set_linked_orders_state(doc, state, only_if=None):
 	seen = set()
 	for item in doc.items:
 		if not item.sales_order or item.sales_order in seen:
 			continue
 		seen.add(item.sales_order)
+		if only_if and frappe.db.get_value("Sales Order", item.sales_order, "custom_workflow_state") != only_if:
+			continue
 		frappe.db.set_value("Sales Order", item.sales_order, "custom_workflow_state", state)
 		# db.set_value ما بيفعّلش الويب هوك، فنبلّغ لارافيل يدوي
 		notify_webhook(frappe.get_doc("Sales Order", item.sales_order), SALES_ORDER_WEBHOOK)
