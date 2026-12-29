@@ -88,6 +88,9 @@ doc_events = {
 	"Customer": {
 		"after_insert": "loyalpet.events.customer.on_customer_created",
 	},
+	"Purchase Invoice": {
+		"before_submit": "loyalpet.events.purchase_invoice.before_submit",
+	},
 	"Sales Invoice": {
 		"before_validate": "loyalpet.events.sales_invoice.before_validate",
 		"validate": "loyalpet.events.sales_invoice.validate",
@@ -116,6 +119,7 @@ doc_events = {
 		"on_update": "loyalpet.events.item_price.sync_standard_rate",
 	},
 	"Item": {
+		"validate": "loyalpet.events.item.hide_internal_stock",
 		"on_update": [
 			"loyalpet.events.item.cascade_disabled_to_variants",
 			"loyalpet.events.item.sync_item_price_from_standard_rate",

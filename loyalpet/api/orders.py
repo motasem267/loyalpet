@@ -1,5 +1,6 @@
 import frappe
 from frappe import _
+from frappe.utils import flt
 
 from loyalpet.api.coupons import (
 	check_coupon_validity,
@@ -254,6 +255,12 @@ def _set_items(doc, items):
 
 
 def _check_stock(doc):
+	# صنف سعره صفر (مخزون داخلي أو ناقصه سعر) ما يتباعش من التطبيق — المنتج
+	# المجاني من عرض (pricing rule) بس اللي مسموح
+	free = [r.item_name or r.item_code for r in doc.items if flt(r.rate) <= 0 and not r.get("is_free_item")]
+	if free:
+		frappe.throw(_("المنتجات دي ما عندهاش سعر ومش متاحة للطلب: {0}").format("، ".join(free)))
+
 	# import جوه الدالة: stock_sync نفسه بيستورد ثوابت الحالات من هنا
 	from loyalpet.events.stock_sync import check_order_stock
 

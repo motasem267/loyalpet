@@ -5,6 +5,13 @@ from loyalpet.events.webhook_utils import send_rename_notification
 TRACKED_PRICE_LIST = "Standard Selling"
 
 
+def hide_internal_stock(doc, method):
+	"""السايب (-STK) مخزون داخلي بيتباع عن طريق أوزانه (Product Bundle)، فما يظهرش
+	في التطبيق — Show in Mobile App مفعّلة افتراضي على أي صنف جديد."""
+	if (doc.item_code or doc.name or "").upper().endswith("-STK") and doc.custom_show_in_app:
+		doc.custom_show_in_app = 0
+
+
 def notify_rename(doc, method, old_name, new_name, merge=False):
 	"""نفس مشكلة Item Group بالظبط — autoname بتاع Item مبني على item_code
 	(field:)، فتغيير الكود من الديسك rename مش save، ومابيفعّلش on_update.
