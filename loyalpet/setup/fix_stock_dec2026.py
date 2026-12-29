@@ -6,7 +6,9 @@
     bench --site <site> execute loyalpet.setup.fix_stock_dec2026.run --kwargs "{'step': 'hide'}"
     ... --kwargs "{'step': 'hide', 'dry_run': 0}"
 
-الترتيب: hide -> enable_stock -> birds -> purchases -> weight_purchases -> reconcile -> disable_negative -> verify
+الترتيب: hide -> birds -> purchases -> weight_purchases -> enable_stock -> reconcile -> disable_negative -> verify
+(الفواتير قبل enable_stock: فاتورة 00006 فيها أصناف enable_stock، ولو اتعدّلت بعد تفعيلهم
+كمياتها المشتراة تدخل المخزن فوق الجرد)
 
 ملاحظة على enable_stock وbirds: ERPNext بيمنع تغيير Maintain Stock على صنف عليه أي
 مستند معتمد. الخطوتين دول بيغيّروه مباشرة (db.set_value) بعد ما يتأكدوا من الشرط
@@ -199,7 +201,7 @@ def step_birds(dry_run, **kw):
 		if not (_exists(weight) and _exists(loose)):
 			continue
 		if not frappe.db.get_value("Item", loose, "is_stock_item"):
-			print(f"  !! {loose} مش مخزني — شغّل enable_stock عليه الأول")
+			print(f"  !! {loose} مش مخزني — فعّله (enable_stock) وبعدين شغّل birds تاني")
 			continue
 		blockers = _open_docs(weight) if frappe.db.get_value("Item", weight, "is_stock_item") else []
 		if blockers:
@@ -284,7 +286,9 @@ def _weight_loose(item):
 
 
 def step_weight_purchases(dry_run, invoices=None, **kw):
-	"""فواتير شراء معتمدة انشرى فيها الوزن (نص كيلو، كيلو...) بدل السايب: الوزن يتبدّل
+	"""فواتير شراء معتمدة انشرى فيها الوزن (Product Bundle: نص كيلو، كيلو...) بدل السايب.
+	ما بنعتمدش على شكل الكود: "-RE-" في الكتالوج بتفصل الخصائص (RE-Ster، RE-Color) وفيه
+	أكياس مقفولة بالقطعة كودها فيه D02KG. الوزن يتبدّل
 	بسايبه، والكمية = عدد الوحدات × كمية السايب في الوزن (من الـ Product Bundle)، بنفس
 	المبلغ ومع Update Stock. شغّلها بعد birds عشان أوزان الطيور تكون بقت Bundles.
 	invoices (اختياري): تصلّح الفواتير دي بس."""
@@ -294,7 +298,7 @@ def step_weight_purchases(dry_run, invoices=None, **kw):
 		"""select pi.name, pi.posting_date, pi.supplier, pii.item_code, pii.qty, pii.uom, pii.stock_qty, pii.amount
 		from `tabPurchase Invoice` pi join `tabPurchase Invoice Item` pii on pii.parent = pi.name
 		where pi.docstatus = 1 and pi.is_return = 0
-			and (pii.item_code in (select new_item_code from `tabProduct Bundle`) or pii.item_code like '%%-RE-%%')
+			and pii.item_code in (select new_item_code from `tabProduct Bundle`)
 		order by pi.posting_date, pi.name""",
 		as_dict=True,
 	)
