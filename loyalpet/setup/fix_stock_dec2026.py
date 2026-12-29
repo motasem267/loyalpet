@@ -61,6 +61,7 @@ def run(step, dry_run=1, **kwargs):
 	steps = {
 		"hide": step_hide, "enable_stock": step_enable_stock, "weights": step_weights,
 		"purchases": step_purchases, "weight_purchases": step_weight_purchases, "reconcile": step_reconcile,
+		"book_balance": step_book_balance,
 		"disable_negative": step_disable_negative, "verify": step_verify,
 	}
 	if step not in steps:
@@ -412,6 +413,47 @@ def step_reconcile(dry_run, counts=None, rates=None, **kw):
 		rows.append((item, W, flt(qty), rate))
 	if not dry_run and rows:
 		print("الجرد:", _reconcile(rows, "جرد بالكمية الحقيقية في المخزن"))
+
+
+def _sum(sql, item):
+	return flt(frappe.db.sql(sql, {"item": item})[0][0])
+
+
+def book_balance(item):
+	"""المشترى - المباع (بروحه أو جوه أوزانه) من الفواتير المعتمدة. الأصناف اللي كانت
+	مش مخزنية ما لهاش رصيد في Bin، فده أقرب رقم موجود في البيانات للكمية الفعلية."""
+	bought = _sum("""select sum(pii.stock_qty) from `tabPurchase Invoice Item` pii
+		join `tabPurchase Invoice` pi on pi.name = pii.parent
+		where pi.docstatus = 1 and pii.item_code = %(item)s""", item)  # المرتجع كميته بالسالب
+	sold = _sum("""select sum(sii.stock_qty) from `tabSales Invoice Item` sii
+		join `tabSales Invoice` si on si.name = sii.parent
+		where si.docstatus = 1 and sii.item_code = %(item)s""", item)
+	sold += _sum("""select sum(pk.qty) from `tabPacked Item` pk join `tabSales Invoice` si on si.name = pk.parent
+		where pk.parenttype = 'Sales Invoice' and si.docstatus = 1 and pk.item_code = %(item)s""", item)
+	return bought, sold
+
+
+def step_book_balance(dry_run, items=None, rates=None, **kw):
+	"""يحط رصيد أصناف enable_stock بالرصيد المحسوب (المشترى - المباع لين دلوقتي) بدل
+	الجرد الفعلي. صنف رصيده المحسوب سالب أو صفر ما يتلمسش."""
+	rates = rates or {}
+	rows = []
+	print(f"{'الصنف':42} {'انشرى':>8} {'تباع':>8} {'المحسوب':>8} {'الحالي':>8}")
+	for item in items or ENABLE_STOCK_ITEMS:
+		if not _exists(item):
+			continue
+		if not frappe.db.get_value("Item", item, "is_stock_item"):
+			print(f"  !! {item} مش مخزني — شغّل enable_stock الأول")
+			continue
+		bought, sold = book_balance(item)
+		qty = round(bought - sold, 3)
+		current = flt(frappe.db.get_value("Bin", {"item_code": item, "warehouse": W}, "actual_qty"))
+		note = "" if qty > 0 else "  <- ما يتلمسش"
+		print(f"{item:42} {bought:8.2f} {sold:8.2f} {qty:8.2f} {current:8.2f}{note}")
+		if qty > 0 and abs(qty - current) > 1e-9:
+			rows.append((item, W, qty, flt(rates.get(item)) or _valuation_rate(item)))
+	if not dry_run and rows:
+		print("الجرد:", _reconcile(rows, "رصيد محسوب (المشترى - المباع) لأصناف كانت مش مخزنية"))
 
 
 def step_disable_negative(dry_run, **kw):
