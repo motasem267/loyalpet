@@ -14,8 +14,9 @@ def _check_permission():
 def get_stock_overview():
 	_check_permission()
 
-	# الشراء والبيع صافيين (المرتجعات بالسالب). القالب (has_variants) ما بيشيلش
-	# مخزون أصلاً — الكمية على الأنواع، فبيتشال من الجدول.
+	# الشراء والبيع من الفواتير نفسها (المرتجعات بالسالب، والأوزان بمكوّناتها) مش من
+	# Stock Ledger: السايب اللي كان Maintain Stock مطفي عليه اتشرى واتباع من غير
+	# قيود مخزن. القالب (has_variants) ما بيشيلش مخزون — الكمية على الأنواع، فبيتشال.
 	rows = frappe.db.sql(
 		"""
 		select
@@ -28,14 +29,31 @@ def get_stock_overview():
 			coalesce(reorder.level, 0) as reorder_level
 		from `tabItem` item
 		left join (
-			select
-				item_code,
-				sum(case when voucher_type in ('Purchase Invoice', 'Purchase Receipt')
-					then actual_qty else 0 end) as purchased,
-				-sum(case when voucher_type in ('Sales Invoice', 'Delivery Note', 'POS Invoice')
-					then actual_qty else 0 end) as sold
-			from `tabStock Ledger Entry`
-			where is_cancelled = 0
+			select item_code, sum(purchased) as purchased, sum(sold) as sold from (
+				select pii.item_code, pii.stock_qty as purchased, 0 as sold
+				from `tabPurchase Invoice Item` pii join `tabPurchase Invoice` pi on pi.name = pii.parent
+				where pi.docstatus = 1 and ifnull(pii.purchase_receipt, '') = ''
+				union all
+				select pri.item_code, pri.stock_qty, 0
+				from `tabPurchase Receipt Item` pri join `tabPurchase Receipt` pr on pr.name = pri.parent
+				where pr.docstatus = 1
+				union all
+				select sii.item_code, 0, sii.stock_qty
+				from `tabSales Invoice Item` sii join `tabSales Invoice` si on si.name = sii.parent
+				where si.docstatus = 1 and ifnull(sii.delivery_note, '') = ''
+				union all
+				select pk.item_code, 0, pk.qty
+				from `tabPacked Item` pk join `tabSales Invoice` si on si.name = pk.parent
+				where pk.parenttype = 'Sales Invoice' and si.docstatus = 1 and si.update_stock = 1
+				union all
+				select dni.item_code, 0, dni.stock_qty
+				from `tabDelivery Note Item` dni join `tabDelivery Note` dn on dn.name = dni.parent
+				where dn.docstatus = 1
+				union all
+				select pk.item_code, 0, pk.qty
+				from `tabPacked Item` pk join `tabDelivery Note` dn on dn.name = pk.parent
+				where pk.parenttype = 'Delivery Note' and dn.docstatus = 1
+			) moves
 			group by item_code
 		) mv on mv.item_code = item.item_code
 		left join (
