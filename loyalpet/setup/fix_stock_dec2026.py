@@ -6,7 +6,7 @@
     bench --site <site> execute loyalpet.setup.fix_stock_dec2026.run --kwargs "{'step': 'hide'}"
     ... --kwargs "{'step': 'hide', 'dry_run': 0}"
 
-الترتيب: hide -> enable_stock -> birds -> purchases -> reconcile -> disable_negative -> verify
+الترتيب: hide -> enable_stock -> birds -> purchases -> weight_purchases -> reconcile -> disable_negative -> verify
 
 ملاحظة على enable_stock وbirds: ERPNext بيمنع تغيير Maintain Stock على صنف عليه أي
 مستند معتمد. الخطوتين دول بيغيّروه مباشرة (db.set_value) بعد ما يتأكدوا من الشرط
@@ -49,7 +49,7 @@ ENABLE_STOCK_ITEMS = [
 def run(step, dry_run=1, **kwargs):
 	steps = {
 		"hide": step_hide, "enable_stock": step_enable_stock, "birds": step_birds,
-		"purchases": step_purchases, "reconcile": step_reconcile,
+		"purchases": step_purchases, "weight_purchases": step_weight_purchases, "reconcile": step_reconcile,
 		"disable_negative": step_disable_negative, "verify": step_verify,
 	}
 	if step not in steps:
@@ -270,6 +270,70 @@ def step_purchases(dry_run, chicken_kg=None, **kw):
 		new.save(ignore_permissions=True)
 		new.submit()
 		print(f"      -> {new.name}")
+
+
+def _weight_loose(item):
+	"""(السايب، كمية السايب في الوحدة) لو الصنف وزن = Product Bundle بمكوّن سايب واحد."""
+	bundle = frappe.db.get_value("Product Bundle", {"new_item_code": item})
+	if not bundle:
+		return None
+	rows = frappe.get_all("Product Bundle Item", filters={"parent": bundle}, fields=["item_code", "qty"])
+	if len(rows) != 1 or not frappe.get_cached_value("Item", rows[0].item_code, "is_stock_item"):
+		return None
+	return rows[0].item_code, flt(rows[0].qty)
+
+
+def step_weight_purchases(dry_run, invoices=None, **kw):
+	"""فواتير شراء معتمدة انشرى فيها الوزن (نص كيلو، كيلو...) بدل السايب: الوزن يتبدّل
+	بسايبه، والكمية = عدد الوحدات × كمية السايب في الوزن (من الـ Product Bundle)، بنفس
+	المبلغ ومع Update Stock. شغّلها بعد birds عشان أوزان الطيور تكون بقت Bundles.
+	invoices (اختياري): تصلّح الفواتير دي بس."""
+	from loyalpet.api.invoice_edit import cancel_and_amend
+
+	lines = frappe.db.sql(
+		"""select pi.name, pi.posting_date, pi.supplier, pii.item_code, pii.qty, pii.uom, pii.stock_qty, pii.amount
+		from `tabPurchase Invoice` pi join `tabPurchase Invoice Item` pii on pii.parent = pi.name
+		where pi.docstatus = 1 and pi.is_return = 0
+			and (pii.item_code in (select new_item_code from `tabProduct Bundle`) or pii.item_code like '%%-RE-%%')
+		order by pi.posting_date, pi.name""",
+		as_dict=True,
+	)
+	by_invoice, unresolved = {}, []
+	for l in lines:
+		mapping = _weight_loose(l.item_code)
+		if mapping:
+			by_invoice.setdefault(l.name, []).append((l, mapping))
+		else:
+			unresolved.append(l)
+
+	print(f"فواتير فيها أوزان ممكن تتصلّح ({len(by_invoice)}):")
+	for name, rows in by_invoice.items():
+		l0 = rows[0][0]
+		print(f"  {name} ({l0.supplier}, {l0.posting_date})")
+		for l, (loose, per_unit) in rows:
+			print(f"      {l.item_code}: {l.qty} {l.uom} -> {loose}: {flt(l.stock_qty) * per_unit} كجم (المبلغ {l.amount})")
+	if unresolved:
+		print(f"\nما تتصلّحش تلقائي ({len(unresolved)}) — الوزن مش Bundle على سايب واحد، صلّحها يدوي أو اعمله Bundle الأول:")
+		for l in unresolved:
+			print(f"  {l.name}: {l.item_code} {l.qty} {l.uom}")
+
+	targets = [n for n in by_invoice if not invoices or n in invoices]
+	if dry_run:
+		return
+	for name in targets:
+		if frappe.db.get_value("Purchase Invoice", name, "docstatus") != 1:
+			continue
+		new = frappe.get_doc("Purchase Invoice", cancel_and_amend("Purchase Invoice", name))
+		new.update_stock = 1
+		new.set_warehouse = new.set_warehouse or W
+		for row in new.items:
+			mapping = _weight_loose(row.item_code)
+			if mapping:
+				_swap_row_to_loose(row, mapping[0])
+			row.warehouse = row.warehouse or W
+		new.save(ignore_permissions=True)
+		new.submit()
+		print(f"  {name} -> {new.name}")
 
 
 def _set_row_stock_qty(row, stock_qty):
