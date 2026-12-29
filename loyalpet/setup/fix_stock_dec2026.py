@@ -6,11 +6,11 @@
     bench --site <site> execute loyalpet.setup.fix_stock_dec2026.run --kwargs "{'step': 'hide'}"
     ... --kwargs "{'step': 'hide', 'dry_run': 0}"
 
-الترتيب: hide -> birds -> purchases -> weight_purchases -> enable_stock -> reconcile -> disable_negative -> verify
+الترتيب: hide -> weights -> purchases -> weight_purchases -> enable_stock -> reconcile -> disable_negative -> verify
 (الفواتير قبل enable_stock: فاتورة 00006 فيها أصناف enable_stock، ولو اتعدّلت بعد تفعيلهم
 كمياتها المشتراة تدخل المخزن فوق الجرد)
 
-ملاحظة على enable_stock وbirds: ERPNext بيمنع تغيير Maintain Stock على صنف عليه أي
+ملاحظة على enable_stock وweights: ERPNext بيمنع تغيير Maintain Stock على صنف عليه أي
 مستند معتمد. الخطوتين دول بيغيّروه مباشرة (db.set_value) بعد ما يتأكدوا من الشرط
 اللي المنع موجود عشانه: ما فيش طلبات/أوامر شراء/طلبات مواد مفتوحة على الصنف، ورصيده
 صفر لو هيتطفي. كده الأكواد تفضل زي ما هي (التطبيق، الأسعار، الباقات، التاريخ).
@@ -20,19 +20,28 @@ from frappe.utils import flt, nowdate
 
 W = "Stores - LP"
 
-# 1) مخزون داخلي/أوزان ما انشرتش: يتخفوا من التطبيق
-HIDE_ITEMS = [
-	"TR-D001-Beef-ADULT-RE-D005KG", "TR-D001-Beef-ADULT-RE-D01KG", "TR-D001-Beef-ADULT-RE-D15KG",
-	"c4-ADULT-turkey-RE-D005KG", "c4-ADULT-turkey-RE-D01KG", "c4-ADULT-turkey-RE-D02KG",
-	"c4-ADULT-turkey-Re-D14G",
-]
-HIDE_PATTERNS = ["BI-001%", "BI-003%"]  # كيكات ليندو: ما عندهمش سايب ولا مشتريات
-
-# 2) أوزان الطيور: الوزن -> (السايب، كمية السايب في الوزن)
-BIRD_BUNDLES = {
+# 2) و6) الأوزان: الوزن -> (السايب، كمية السايب في الوزن). نفس اتفاقية الكتالوج:
+# D005KG=0.5، D01KG=1، D02KG=2، D15KG=شوال ترندلاين 15، Re-D14G=شوال C4 14.
+# BI-003 علب جاهزة بالقطعة — مش أوزان، ما تتلمسش.
+WEIGHT_BUNDLES = {
 	"BI-002-RE-D005KG": ("BI-002-STK", 0.5), "BI-002-RE-D01KG": ("BI-002-STK", 1), "BI-002-RE-20KG": ("BI-002-STK", 20),
 	"BI-005-RE-D005KG": ("BI-005-STK", 0.5), "BI-005-RE-D01KG": ("BI-005-STK", 1), "BI-005-RE-20KG": ("BI-005-STK", 20),
 	"BI-006-RE-D005KG": ("BI-006-STK", 0.5), "BI-006-RE-D01KG": ("BI-006-STK", 1), "BI-006-RE-D15KG": ("BI-006-STK", 15),
+	"BI-001-RE-D005KG": ("BI-001-STK", 0.5), "BI-001-RE-D01KG": ("BI-001-STK", 1),
+	"TR-D001-Beef-ADULT-RE-D005KG": ("TR-D001-ADULT-Beef-STK", 0.5),
+	"TR-D001-Beef-ADULT-RE-D01KG": ("TR-D001-ADULT-Beef-STK", 1),
+	"TR-D001-Beef-ADULT-RE-D15KG": ("TR-D001-ADULT-Beef-STK", 15),
+	"c4-ADULT-turkey-RE-D005KG": ("c4-ADULT-turkey-STK", 0.5),
+	"c4-ADULT-turkey-RE-D01KG": ("c4-ADULT-turkey-STK", 1),
+	"c4-ADULT-turkey-RE-D02KG": ("c4-ADULT-turkey-STK", 2),
+	"c4-ADULT-turkey-Re-D14G": ("c4-ADULT-turkey-STK", 14),
+}
+
+# سايب ناقص يتعمل (مخزني، بالكيلو، مخفي من التطبيق): الكود -> (الاسم، المجموعة)
+LOOSE_TO_CREATE = {
+	"BI-001-STK": ("كيكة ليندو بقلينو وكناري - مخزون داخلي", "كيكات"),
+	"TR-D001-ADULT-Beef-STK": ("ترندلاين دراي فود - بالغ - لحم بقر - مخزون داخلي", "دراي (طعام جاف)"),
+	"c4-ADULT-turkey-STK": ("كلوب 4 باوس دراي فود. - بالغ - ديك رومي - مخزون داخلي", "دراي (طعام جاف)"),
 }
 
 # 3) فواتير الشراء
@@ -50,7 +59,7 @@ ENABLE_STOCK_ITEMS = [
 
 def run(step, dry_run=1, **kwargs):
 	steps = {
-		"hide": step_hide, "enable_stock": step_enable_stock, "birds": step_birds,
+		"hide": step_hide, "enable_stock": step_enable_stock, "weights": step_weights,
 		"purchases": step_purchases, "weight_purchases": step_weight_purchases, "reconcile": step_reconcile,
 		"disable_negative": step_disable_negative, "verify": step_verify,
 	}
@@ -148,12 +157,8 @@ def _has_selling_price(item):
 # ------------------------------------------------------------------ steps
 
 def step_hide(dry_run, **kw):
-	"""-STK كلهم + الأوزان اللي ما انشرتش + ليندو: Show in Mobile App = 0."""
-	stk = frappe.get_all("Item", filters={"name": ["like", "%-STK"], "custom_show_in_app": 1, "disabled": 0}, pluck="name")
-	listed = [i for i in HIDE_ITEMS if frappe.db.get_value("Item", i, "custom_show_in_app")]
-	for pattern in HIDE_PATTERNS:
-		listed += frappe.get_all("Item", filters={"name": ["like", pattern], "custom_show_in_app": 1, "disabled": 0}, pluck="name")
-	targets = sorted(set(stk + listed))
+	"""السايب (-STK) كله: Show in Mobile App = 0. بيتباع عن طريق أوزانه."""
+	targets = frappe.get_all("Item", filters={"name": ["like", "%-STK"], "custom_show_in_app": 1, "disabled": 0}, pluck="name")
 	print(f"يتخفوا من التطبيق ({len(targets)}):")
 	for item in targets:
 		print(f"  {item}")
@@ -193,15 +198,40 @@ def step_enable_stock(dry_run, items=None, counts=None, rates=None, **kw):
 		print(f"اتفعّل {len(ready)} صنف" + (f"، والجرد {name}" if name else ""))
 
 
-def step_birds(dry_run, **kw):
+def _create_loose(code):
+	name, group = LOOSE_TO_CREATE[code]
+	company = frappe.db.get_value("Warehouse", W, "company")
+	frappe.get_doc({
+		"doctype": "Item",
+		"item_code": code,
+		"item_name": name,
+		"item_group": group,
+		"stock_uom": "Kg",
+		"is_stock_item": 1,
+		"custom_show_in_app": 0,
+		"item_defaults": [{"company": company, "default_warehouse": W}],
+	}).insert(ignore_permissions=True)
+
+
+def step_weights(dry_run, **kw):
 	"""كل وزن: رصيده يتصفّر، Maintain Stock تتطفي، يتعمله Product Bundle على السايب
-	(داخلي: يطلع في التطبيق مطفي على الباقة)، ويظهر في التطبيق كمنتج."""
+	(داخلي: يطلع في التطبيق مطفي على الباقة)، ويظهر في التطبيق كمنتج. السايب الناقص
+	(LOOSE_TO_CREATE) يتعمل الأول."""
+	to_create = [c for c in LOOSE_TO_CREATE if not frappe.db.exists("Item", c)]
+	for code in to_create:
+		print(f"  سايب جديد يتعمل: {code} — {LOOSE_TO_CREATE[code][0]} (مخزني، كيلو، مخفي)")
+		if not dry_run:
+			_create_loose(code)
+
 	zero_rows, plan = [], []
-	for weight, (loose, qty) in BIRD_BUNDLES.items():
-		if not (_exists(weight) and _exists(loose)):
+	for weight, (loose, qty) in WEIGHT_BUNDLES.items():
+		if not _exists(weight):
 			continue
-		if not frappe.db.get_value("Item", loose, "is_stock_item"):
-			print(f"  !! {loose} مش مخزني — فعّله (enable_stock) وبعدين شغّل birds تاني")
+		new_loose = loose in to_create
+		if not new_loose and not _exists(loose):
+			continue
+		if not new_loose and not frappe.db.get_value("Item", loose, "is_stock_item"):
+			print(f"  !! {loose} مش مخزني — فعّله (enable_stock) وبعدين شغّل weights تاني")
 			continue
 		blockers = _open_docs(weight) if frappe.db.get_value("Item", weight, "is_stock_item") else []
 		if blockers:
@@ -290,7 +320,7 @@ def step_weight_purchases(dry_run, invoices=None, **kw):
 	ما بنعتمدش على شكل الكود: "-RE-" في الكتالوج بتفصل الخصائص (RE-Ster، RE-Color) وفيه
 	أكياس مقفولة بالقطعة كودها فيه D02KG. الوزن يتبدّل
 	بسايبه، والكمية = عدد الوحدات × كمية السايب في الوزن (من الـ Product Bundle)، بنفس
-	المبلغ ومع Update Stock. شغّلها بعد birds عشان أوزان الطيور تكون بقت Bundles.
+	المبلغ ومع Update Stock. شغّلها بعد weights عشان الأوزان تكون بقت Bundles.
 	invoices (اختياري): تصلّح الفواتير دي بس."""
 	from loyalpet.api.invoice_edit import cancel_and_amend
 
@@ -402,9 +432,10 @@ def step_verify(dry_run, **kw):
 			"select name from tabItem where name like '%%-STK' and custom_show_in_app = 1 and disabled = 0"),
 		"أرصدة سالبة": [f"{b[0]} ({b[1]}): {b[2]}" for b in frappe.db.sql(
 			"select item_code, warehouse, actual_qty from tabBin where actual_qty < 0")],
-		"أوزان طيور مش Product Bundle": frappe.db.sql_list(
-			"""select name from tabItem where name like 'BI-00%%-RE-%%' and disabled = 0
-			and name not in (select new_item_code from `tabProduct Bundle`)"""),
+		# BI-003 علب بالقطعة مش أوزان، فالفحص على قائمة الأوزان نفسها مش على شكل الكود
+		"أوزان مش Product Bundle": [
+			w for w in WEIGHT_BUNDLES
+			if frappe.db.exists("Item", w) and not frappe.db.exists("Product Bundle", {"new_item_code": w})],
 		# فواتير الخدمات (من غير أصناف مخزنية) من غير Update Stock عادي
 		"فواتير شراء معتمدة فيها أصناف مخزنية من غير Update Stock": _pi_without_stock(exclude_enabled=True),
 		"أوزان (باقات) ظاهرة في التطبيق كعروض": frappe.db.sql_list(
